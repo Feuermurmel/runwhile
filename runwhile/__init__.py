@@ -1,5 +1,6 @@
 import argparse
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -29,42 +30,57 @@ class Manager:
         self._command = command
         self._process = None
 
-    def set_running(self):
-        if self._process is None:
-            log('Starting.')
+    @property
+    def running(self):
+        return self._process is not None
 
-            self._process = \
-                subprocess.Popen(self._command, start_new_session=True)
+    def set_running(self):
+        assert self._process is None
+
+        log(f'Starting command: {shlex.join(self._command)}')
+
+        self._process = \
+            subprocess.Popen(self._command, start_new_session=True)
 
     def set_stopped(self):
-        if self._process is not None:
-            log('Stopping.')
+        log('Stopping...')
 
-            try:
-                os.killpg(self._process.pid, signal.SIGTERM)
-            except PermissionError:
-                # Happens when the process has already exited.
-                pass
+        try:
+            os.killpg(self._process.pid, signal.SIGTERM)
+        except PermissionError:
+            # Happens when the process has already exited.
+            pass
 
-            self._process.wait()
-            self._process = None
+        self._process.wait()
+        self._process = None
+
+        log('Command stopped.')
 
 
 def main(condition, command):
     manager = Manager(command)
 
-    try:
-        while True:
-            should_be_running = not subprocess.call(['bash', '-c', condition])
+    def should_be_running():
+        return not subprocess.call(['bash', '-c', condition])
 
-            if should_be_running:
-                manager.set_running()
-            else:
-                manager.set_stopped()
+    while True:
+        waiting_logged = False
+
+        while not should_be_running():
+            if not waiting_logged:
+                waiting_logged = True
+
+                log(f'Waiting for condition to become true: {shlex.quote(condition)}')
 
             time.sleep(1)
-    finally:
-        manager.set_stopped()
+
+        manager.set_running()
+
+        try:
+            while should_be_running():
+                time.sleep(1)
+        finally:
+            manager.set_stopped()
 
 
 def entry_point():
