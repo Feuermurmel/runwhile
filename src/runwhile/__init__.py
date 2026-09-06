@@ -8,7 +8,7 @@ import time
 
 
 def log(message):
-    print(f'runwhile: {message}', file=sys.stderr, flush=True)
+    print(f"runwhile: {message}", file=sys.stderr, flush=True)
 
 
 class UserError(Exception):
@@ -19,8 +19,8 @@ class UserError(Exception):
 def parse_args():
     parser = argparse.ArgumentParser()
 
-    parser.add_argument('condition')
-    parser.add_argument('command', nargs='...')
+    parser.add_argument("condition")
+    parser.add_argument("command", nargs="...")
 
     return parser.parse_args()
 
@@ -37,13 +37,12 @@ class Manager:
     def set_running(self):
         assert self._process is None
 
-        log(f'Starting command: {shlex.join(self._command)}')
+        log(f"Starting command: {shlex.join(self._command)}")
 
-        self._process = \
-            subprocess.Popen(self._command, start_new_session=True)
+        self._process = subprocess.Popen(self._command, start_new_session=True)
 
     def set_stopped(self):
-        log('Stopping...')
+        log("Stopping...")
 
         try:
             os.killpg(self._process.pid, signal.SIGTERM)
@@ -54,14 +53,14 @@ class Manager:
         self._process.wait()
         self._process = None
 
-        log('Command stopped.')
+        log("Command stopped.")
 
 
 def main(condition, command):
     manager = Manager(command)
 
     def should_be_running():
-        return not subprocess.call(['bash', '-c', condition])
+        return not subprocess.call(["bash", "-c", condition])
 
     while True:
         waiting_logged = False
@@ -70,7 +69,7 @@ def main(condition, command):
             if not waiting_logged:
                 waiting_logged = True
 
-                log(f'Waiting for condition to become true: {shlex.quote(condition)}')
+                log(f"Waiting for condition to become true: {shlex.quote(condition)}")
 
             time.sleep(1)
 
@@ -89,5 +88,5 @@ def entry_point():
     except KeyboardInterrupt:
         pass
     except UserError as e:
-        log(f'error: {e}')
+        log(f"error: {e}")
         sys.exit(2)
